@@ -203,38 +203,38 @@ export function MatchScoreboard({
   const targetLegs = Math.ceil(match.best_of / 2);
 
   return (
-    <main className="fixed inset-0 z-50 overflow-y-auto bg-slate-950 text-white">
-      <div className="min-h-full">
-        <header className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/95 px-4 py-3 backdrop-blur sm:px-6">
+    <main className="fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-slate-950 text-white">
+      <header className="z-10 flex-none border-b border-slate-800 bg-slate-950/95 px-2 py-1.5 backdrop-blur sm:px-6 sm:py-2">
           <div className="mx-auto flex max-w-6xl items-center gap-4">
             <button
               type="button"
               onClick={onBack}
-              className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 hover:border-emerald-500 hover:text-white"
+              className="shrink-0 rounded-md border border-slate-700 px-2 py-1.5 text-xs font-semibold text-slate-200 hover:border-emerald-500 hover:text-white sm:rounded-lg sm:px-3 sm:py-2 sm:text-sm"
             >
-              ← Wróć do drabinki
+              <span className="sm:hidden">← Drabinka</span>
+              <span className="hidden sm:inline">← Wróć do drabinki</span>
             </button>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold tracking-[0.16em] text-emerald-400">
+              <p className="truncate text-[9px] font-bold tracking-[0.14em] text-emerald-400 sm:text-xs">
                 {formatName(match.stage)}
               </p>
-              <p className="truncate text-sm font-semibold text-white">
+              <p className="truncate text-[10px] font-semibold text-white sm:text-sm">
                 BO{match.best_of} • {match.starting_score} pkt •{' '}
                 {match.checkout_mode === 'STRAIGHT_OUT' ? 'Straight Out' : 'Double Out'}
               </p>
             </div>
           </div>
-        </header>
+      </header>
 
-        <div className="mx-auto max-w-6xl space-y-5 px-4 py-5 sm:px-6 sm:py-7">
+      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-1.5 overflow-hidden px-2 py-2 sm:gap-2 sm:px-4 sm:py-3">
           {error && (
-            <p role="alert" className="rounded-xl border border-red-900 bg-red-950/70 px-4 py-3 text-sm text-red-200">
+            <p role="alert" className="flex-none truncate rounded-lg border border-red-900 bg-red-950/70 px-3 py-1.5 text-[11px] text-red-200 sm:text-sm">
               {error}
             </p>
           )}
 
           {isMatchFinished ? (
-            <section className="mx-auto max-w-2xl rounded-3xl border border-emerald-700 bg-slate-900 p-8 text-center shadow-2xl">
+            <section className="my-auto mx-auto w-full max-w-2xl rounded-2xl border border-emerald-700 bg-slate-900 p-5 text-center shadow-2xl sm:rounded-3xl sm:p-8">
               <p className="text-sm font-bold uppercase tracking-[0.2em] text-emerald-400">
                 Mecz zakończony
               </p>
@@ -254,7 +254,7 @@ export function MatchScoreboard({
               </button>
             </section>
           ) : !state ? (
-            <section className="mx-auto max-w-xl rounded-3xl border border-slate-800 bg-slate-900 p-8 text-center">
+            <section className="my-auto mx-auto w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center sm:rounded-3xl sm:p-8">
               <p className="text-sm font-bold uppercase tracking-widest text-emerald-400">
                 {formatName(match.stage)}
               </p>
@@ -278,15 +278,13 @@ export function MatchScoreboard({
               {state.lastEvent?.message && (
                 <p
                   role="status"
-                  className={`rounded-xl border px-4 py-3 text-center text-sm font-bold ${state.status === 'FINISHED' ? 'border-emerald-700 bg-emerald-950 text-emerald-200' : 'border-amber-700 bg-amber-950 text-amber-200'}`}
+                  className={`flex-none truncate rounded-lg border px-3 py-1.5 text-center text-xs font-bold ${state.status === 'FINISHED' ? 'border-emerald-700 bg-emerald-950 text-emerald-200' : 'border-amber-700 bg-amber-950 text-amber-200'}`}
                 >
                   {state.lastEvent.message}
                 </p>
               )}
-              {loadingStats && (
-                <p className="text-center text-xs text-slate-500">Pobieranie średnich 3DA…</p>
-              )}
-              <div className="grid gap-3 md:grid-cols-2">
+              {loadingStats && <span className="sr-only">Pobieranie średnich 3DA…</span>}
+              <div className="grid min-h-0 flex-1 grid-rows-2 gap-1.5 md:grid-cols-2 md:grid-rows-1 md:gap-3">
                 {state.players.map((player, index) => (
                   <PlayerScoreCard
                     key={player.id}
@@ -300,12 +298,12 @@ export function MatchScoreboard({
                   />
                 ))}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3">
-                <p className="text-sm text-slate-400">
+              <div className="flex flex-none items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5">
+                <p className="text-[11px] text-slate-400 sm:text-sm">
                   Wynik meczu: <b className="text-white">{match.player1_legs || 0}–{match.player2_legs || 0}</b>
-                  <span className="ml-2 text-xs">· pierwszy do {targetLegs} legów</span>
+                  <span className="ml-1 text-[9px] sm:ml-2 sm:text-xs">· do {targetLegs} legów</span>
                 </p>
-                <p className="text-sm font-semibold text-emerald-300">
+                <p className="truncate text-[10px] font-semibold text-emerald-300 sm:text-sm">
                   Rzuca: {playerName(state.players[state.currentPlayerIndex]?.id, playerById)}
                 </p>
               </div>
@@ -326,13 +324,12 @@ export function MatchScoreboard({
                 </button>
               )}
               {state.status === 'FINISHED' && session?.pendingLegId && !saveFailed && (
-                <p className="text-center text-xs text-slate-500">
+                <p className="flex-none text-center text-[9px] text-slate-500">
                   Leg zostanie zapisany automatycznie za chwilę. Możesz jeszcze cofnąć ostatnią lotkę.
                 </p>
               )}
             </>
           )}
-        </div>
       </div>
     </main>
   );

@@ -31,66 +31,71 @@ export function PlayerScoreCard({
   const targetLegs = Math.ceil(match.best_of / 2);
 
   return (
-    <article className={`relative overflow-hidden rounded-3xl border bg-slate-900 p-4 shadow-xl transition sm:p-6 ${active ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-slate-800'}`}>
-      {active && <span className="absolute inset-y-0 left-0 w-1.5 bg-emerald-400" />}
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-300">
+    <article className={`relative grid min-h-0 grid-cols-[minmax(0,1fr)_minmax(112px,0.8fr)] items-center gap-x-2 overflow-hidden rounded-xl border bg-slate-900 px-2.5 py-1.5 transition sm:gap-x-4 sm:rounded-2xl sm:px-4 sm:py-2 ${active ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'border-slate-800'}`}>
+      {active && <span className="absolute inset-y-0 left-0 w-1 bg-emerald-400" />}
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <p className="truncate text-xs font-semibold text-slate-300 sm:text-sm">
             {player.nickname || player.name}
           </p>
-          <p className="mt-2 text-6xl font-black tabular-nums tracking-tight text-white sm:text-7xl">
+          <p className="text-3xl font-black leading-none tabular-nums tracking-tight text-white sm:text-4xl">
             {player.score}
           </p>
-          <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {active && (
+            <span className="hidden text-[10px] font-bold uppercase tracking-wider text-emerald-400 sm:inline">
+              Rzuca
+            </span>
+          )}
+        </div>
+        <div className="mt-1 flex items-center gap-1">
+          <div className="grid grid-cols-3 gap-1">
             {[0, 1, 2].map((index) => (
               <span
                 key={index}
-                className={`flex h-9 min-w-12 items-center justify-center rounded-lg border font-mono text-sm font-bold ${darts[index] ? 'border-slate-600 bg-slate-800 text-white' : 'border-dashed border-slate-700 text-slate-600'}`}
+                className={`flex h-6 min-w-8 items-center justify-center rounded border font-mono text-[11px] font-bold sm:h-7 sm:min-w-10 sm:text-xs ${darts[index] ? 'border-slate-600 bg-slate-800 text-white' : 'border-dashed border-slate-700 text-slate-600'}`}
               >
                 {darts[index] || '—'}
               </span>
             ))}
           </div>
-          <p className="mt-1 text-center text-xs text-slate-500">
-            Suma tury: {currentTurn?.pointsScored || 0}
+          <p className="ml-1 whitespace-nowrap text-[10px] text-slate-500 sm:text-xs">
+            Σ {currentTurn?.pointsScored || 0}
           </p>
-        </div>
-
-        <div className="w-36 shrink-0 space-y-3 text-right sm:w-44">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">Legi</p>
-            <p className="text-lg font-bold tabular-nums text-white">
-              {player.legsWon} / {targetLegs}
-            </p>
-          </div>
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">Lotki w legu</p>
-            <p className="text-lg font-bold tabular-nums text-white">{player.dartsThrown}</p>
-          </div>
-          <div className="space-y-1.5 border-t border-slate-800 pt-2">
-            <p className="flex justify-between gap-2 text-xs text-slate-400">
-              <span>Mecz:</span><b className="tabular-nums text-emerald-300">{averageLabel(averages.match)}</b>
-            </p>
-            <p className="flex justify-between gap-2 text-xs text-slate-400">
-              <span>Dzisiaj:</span><b className="tabular-nums text-emerald-300">{averageLabel(averages.today)}</b>
-            </p>
-            <p className="flex justify-between gap-2 text-xs text-slate-400">
-              <span>Ogólnie:</span><b className="tabular-nums text-emerald-300">{averageLabel(averages.overall)}</b>
-            </p>
-          </div>
         </div>
       </div>
 
-      <div className="mt-4 min-h-6 border-t border-slate-800 pt-3">
+      <div className="min-w-0 text-right">
+        <p className="truncate text-[9px] font-medium text-slate-500 sm:text-[10px]">
+          Legi {player.legsWon}/{targetLegs} <span className="px-0.5">·</span> Lotki {player.dartsThrown}
+        </p>
+        <div className="mt-1 grid grid-cols-3 gap-1 text-center">
+          {[
+            ['Mecz', averages.match],
+            ['Dziś', averages.today],
+            ['Ogól.', averages.overall],
+          ].map(([label, value]) => (
+            <p key={label} className="min-w-0">
+              <span className="block truncate text-[8px] uppercase leading-none tracking-wide text-slate-500 sm:text-[9px]">
+                {label}
+              </span>
+              <b className="mt-0.5 block text-[10px] leading-none tabular-nums text-emerald-300 sm:text-xs">
+                {averageLabel(value)}
+              </b>
+            </p>
+          ))}
+        </div>
+      </div>
+
+      <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 border-t border-slate-800 pt-1">
         {hint ? (
-          <p className="text-sm font-semibold text-amber-300">
-            Checkout: <span className="font-mono">{hint}</span>
+          <p className="truncate text-[10px] font-semibold text-amber-300 sm:text-xs">
+            Checkout <span className="font-mono">{hint}</span>
           </p>
         ) : (
-          <p className="text-sm text-slate-600">Brak podpowiedzi checkoutu</p>
+          <span className="text-[9px] text-slate-600">Checkout —</span>
         )}
         {active && (
-          <p className="mt-1 text-xs font-bold uppercase tracking-wider text-emerald-400">
+          <p className="shrink-0 text-[9px] font-bold uppercase tracking-wider text-emerald-400 sm:hidden">
             Teraz rzuca
           </p>
         )}
