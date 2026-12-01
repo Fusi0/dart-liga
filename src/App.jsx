@@ -1,10 +1,10 @@
 import { AuthGate } from './components/AuthGate';
-import { MatchdaySetup } from './components/MatchdaySetup';
+import { LeagueApp } from './components/LeagueApp';
 
 export default function App() {
   return (
     <AuthGate>
-      <MatchdaySetup />
+      <LeagueApp />
     </AuthGate>
   );
 }
