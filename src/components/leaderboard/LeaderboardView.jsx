@@ -108,13 +108,13 @@ export function LeaderboardView({
               <tr>
                 <th className="px-4 py-3 font-semibold">Poz.</th>
                 <th className="px-4 py-3 font-semibold">Gracz</th>
+                <th className="bg-emerald-950/50 px-4 py-3 text-right font-semibold text-emerald-300">
+                  Punkty
+                </th>
                 <th className="px-4 py-3 text-center font-semibold">Kolejki</th>
                 <th className="px-4 py-3 text-center font-semibold">1. msc / Podium</th>
                 <th className="px-4 py-3 text-center font-semibold">Legi (+/−)</th>
                 <th className="px-4 py-3 text-right font-semibold">Śr. 3DA</th>
-                <th className="bg-emerald-950/50 px-4 py-3 text-right font-semibold text-emerald-300">
-                  Punkty
-                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
@@ -131,6 +131,9 @@ export function LeaderboardView({
                       <p className="mt-0.5 text-xs text-slate-500">{player.nickname}</p>
                     )}
                   </td>
+                  <td className="whitespace-nowrap bg-emerald-950/30 px-4 py-3 text-right text-base font-black tabular-nums text-emerald-300">
+                    {player.leaguePoints}
+                  </td>
                   <td className="px-4 py-3 text-center tabular-nums text-slate-300">
                     {player.playedMatchdays}
                   </td>
@@ -145,9 +148,6 @@ export function LeaderboardView({
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums text-slate-300">
                     {player.overall3DA.toFixed(1)}
-                  </td>
-                  <td className="bg-emerald-950/30 px-4 py-3 text-right text-base font-black tabular-nums text-emerald-300">
-                    {player.leaguePoints}
                   </td>
                 </tr>
               ))}

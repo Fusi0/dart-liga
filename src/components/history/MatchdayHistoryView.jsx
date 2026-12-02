@@ -30,30 +30,28 @@ function matchdayDate(matchday) {
 
 function ResultsSummary({ results }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[400px] text-left text-sm">
-        <thead className="text-[10px] uppercase tracking-wide text-slate-500">
-          <tr>
-            <th className="px-3 py-2 font-semibold">Miejsce</th>
-            <th className="px-3 py-2 font-semibold">Gracz</th>
-            <th className="px-3 py-2 text-right font-semibold">Pkt</th>
+    <table className="w-full table-fixed text-left text-sm">
+      <thead className="text-[10px] uppercase tracking-wide text-slate-500">
+        <tr>
+          <th className="w-16 px-2 py-2 font-semibold">Miejsce</th>
+          <th className="px-2 py-2 font-semibold">Gracz</th>
+          <th className="w-12 px-2 py-2 text-right font-semibold">Pkt</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-800">
+        {results.map((result) => (
+          <tr key={result.player_id}>
+            <td className="px-2 py-2 font-bold tabular-nums text-slate-300">
+              {result.placement}.
+            </td>
+            <td className="break-words px-2 py-2 text-white">{result.playerName}</td>
+            <td className="px-2 py-2 text-right font-bold tabular-nums text-emerald-300">
+              {result.leaguePoints}
+            </td>
           </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800">
-          {results.map((result) => (
-            <tr key={result.player_id}>
-              <td className="px-3 py-2 font-bold tabular-nums text-slate-300">
-                {result.placement}.
-              </td>
-              <td className="px-3 py-2 text-white">{result.playerName}</td>
-              <td className="px-3 py-2 text-right font-bold tabular-nums text-emerald-300">
-                {result.leaguePoints}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -79,26 +77,40 @@ function MatchResults({ matches }) {
                 key={match.id}
                 className="rounded-xl border border-slate-800 bg-slate-950/60 p-3"
               >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-white">
-                      {match.player1Name || 'Oczekuje'}{' '}
-                      <span className="text-slate-600">vs</span>{' '}
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                  <div className="min-w-0 space-y-2">
+                    <p className="break-words text-sm font-semibold leading-snug text-white">
+                      {match.player1Name || 'Oczekuje'}
+                    </p>
+                    <p className="break-words text-sm font-semibold leading-snug text-white">
                       {match.player2Name || 'Oczekuje'}
                     </p>
                   </div>
-                  <p className="shrink-0 rounded-lg bg-slate-800 px-2.5 py-1 text-sm font-black tabular-nums text-white">
-                    {match.player1_legs || 0}–{match.player2_legs || 0}
-                  </p>
+                  <div
+                    aria-label={`Wynik: ${match.player1_legs || 0} do ${match.player2_legs || 0}`}
+                    className="grid justify-items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-lg font-black leading-none tabular-nums text-white"
+                  >
+                    <span>{match.player1_legs || 0}</span>
+                    <span className="text-xs text-slate-500">–</span>
+                    <span>{match.player2_legs || 0}</span>
+                  </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                  <span>
-                    BO{match.best_of} · {match.starting_score} pkt
-                  </span>
-                  <span className="tabular-nums">
-                    3DA: {(match.player1Average3DA || 0).toFixed(1)} /{' '}
-                    {(match.player2Average3DA || 0).toFixed(1)}
-                  </span>
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-800 pt-2">
+                  <div className="min-w-0">
+                    <p className="break-words text-[10px] font-medium text-slate-500">3DA · {match.player1Name || 'Gracz 1'}</p>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-300">
+                      {(match.player1Average3DA || 0).toFixed(1)}
+                    </p>
+                  </div>
+                  <div className="min-w-0 text-right">
+                    <p className="break-words text-[10px] font-medium text-slate-500">3DA · {match.player2Name || 'Gracz 2'}</p>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-emerald-300">
+                      {(match.player2Average3DA || 0).toFixed(1)}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-slate-500">
+                  BO{match.best_of} · {match.starting_score} pkt
                 </div>
               </article>
             ))}
