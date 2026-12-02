@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { calculateLeaguePoints } from '../utils/leagueScoring';
 
 export async function fetchMatchdayResults() {
   const { data, error } = await supabase
@@ -75,7 +76,11 @@ export async function saveFinalPlacements(matchdayId, placements) {
     const write = existing
       ? supabase
           .from('matchday_results')
-          .update({ placement: result.placement })
+          .update({
+            placement: result.placement,
+            league_points: calculateLeaguePoints(result.placement),
+            bonus_points: 0,
+          })
           .eq('matchday_id', matchdayId)
           .eq('player_id', result.player_id)
           .select('player_id')
@@ -86,6 +91,8 @@ export async function saveFinalPlacements(matchdayId, placements) {
             matchday_id: matchdayId,
             player_id: result.player_id,
             placement: result.placement,
+            league_points: calculateLeaguePoints(result.placement),
+            bonus_points: 0,
           })
           .select('player_id')
           .maybeSingle();

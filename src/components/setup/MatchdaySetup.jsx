@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createMatches } from '../../services/matchService';
 import {
   createMatchday,
   deleteEmptyMatchday,
 } from '../../services/matchdayService';
 import { createBracket, rankPlayers } from '../../utils/bracketGenerator';
+import { fetchLeaderboardData } from '../../services/leaderboardService';
 
 const STARTING_SCORES = [301, 401, 501];
 const BEST_OF_OPTIONS = [1, 3, 5];
@@ -13,11 +14,12 @@ function playerName(playerId, playerById) {
   return playerId ? playerById.get(playerId)?.name || 'Nieznany gracz' : 'Oczekuje na awans';
 }
 
-export function MatchdaySetup({ players, results, onStarted }) {
+export function MatchdaySetup({ players, results, standings, onStarted }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [startingScore, setStartingScore] = useState(501);
   const [checkoutMode, setCheckoutMode] = useState('DOUBLE_OUT');
   const [bestOf, setBestOf] = useState({
+    prelim: 1,
     quarterfinal: 1,
     semifinal: 3,
     final: 5,
@@ -27,10 +29,26 @@ export function MatchdaySetup({ players, results, onStarted }) {
   const [selectedSlot, setSelectedSlot] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [loadedStandings, setLoadedStandings] = useState([]);
+
+  useEffect(() => {
+    if (standings !== undefined) return undefined;
+    let active = true;
+    fetchLeaderboardData()
+      .then((data) => {
+        if (active) setLoadedStandings(data.standings);
+      })
+      .catch((loadError) => {
+        if (active) setError(`Nie udało się pobrać rankingu: ${loadError.message}`);
+      });
+    return () => {
+      active = false;
+    };
+  }, [standings]);
 
   const rankedPlayers = useMemo(
-    () => rankPlayers(players, results),
-    [players, results],
+    () => rankPlayers(players, results, standings ?? loadedStandings),
+    [players, results, standings, loadedStandings],
   );
   const selectedPlayers = useMemo(
     () => rankedPlayers.filter((player) => selectedIds.includes(player.id)),
@@ -48,13 +66,22 @@ export function MatchdaySetup({ players, results, onStarted }) {
       player2_id: slotOverrides[`${match.key}:2`] ?? match.player2_id,
     }));
   }, [selectedPlayers, playThirdPlace, slotOverrides]);
+  const previewMatches = previewBracket
+    .filter((match) =>
+      ['PRELIM', 'QUARTERFINAL', 'LUCKY_LOSER'].includes(match.phase) ||
+      (match.phase === 'SEMIFINAL' && (match.player1_id || match.player2_id)),
+    )
+    .sort((a, b) => {
+      const phaseOrder = ['PRELIM', 'QUARTERFINAL', 'LUCKY_LOSER', 'SEMIFINAL'];
+      return phaseOrder.indexOf(a.phase) - phaseOrder.indexOf(b.phase);
+    });
 
   function togglePlayer(playerId) {
     setError('');
     setSelectedSlot('');
     setSlotOverrides({});
-    if (!selectedIds.includes(playerId) && selectedIds.length === 8) {
-      setError('W turnieju może wystąpić maksymalnie 8 graczy.');
+    if (!selectedIds.includes(playerId) && selectedIds.length === 16) {
+      setError('W turnieju może wystąpić maksymalnie 16 graczy.');
       return;
     }
     setSelectedIds((current) =>
@@ -91,8 +118,8 @@ export function MatchdaySetup({ players, results, onStarted }) {
 
   async function handleStart() {
     setError('');
-    if (selectedPlayers.length < 4 || selectedPlayers.length > 8) {
-      setError('Wybierz od 4 do 8 obecnych graczy.');
+    if (selectedPlayers.length < 4 || selectedPlayers.length > 16) {
+      setError('Wybierz od 4 do 16 obecnych graczy.');
       return;
     }
 
@@ -131,6 +158,7 @@ export function MatchdaySetup({ players, results, onStarted }) {
         startingScore,
         checkoutMode,
         bestOf: {
+          PRELIM: bestOf.prelim,
           QUARTERFINAL: bestOf.quarterfinal,
           LUCKY_LOSER: bestOf.quarterfinal,
           SEMIFINAL: bestOf.semifinal,
@@ -187,7 +215,7 @@ export function MatchdaySetup({ players, results, onStarted }) {
                 </p>
               </div>
               <span className={`rounded-full px-3 py-1 text-sm font-semibold ${selectedIds.length >= 4 ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-400'}`}>
-                {selectedIds.length} / 4–8
+                {selectedIds.length} / 4–16
               </span>
             </div>
             <div className="mt-4 space-y-2">
@@ -241,6 +269,9 @@ export function MatchdaySetup({ players, results, onStarted }) {
                 </select>
               </label>
               {[
+                ...(selectedPlayers.length >= 9
+                  ? [['prelim', 'Runda wstępna / 1/8 finału']]
+                  : []),
                 ['quarterfinal', 'Ćwierćfinały i Lucky Loser'],
                 ['semifinal', 'Półfinały'],
                 ['final', 'Finał i mecz o 3. miejsce'],
@@ -300,17 +331,19 @@ export function MatchdaySetup({ players, results, onStarted }) {
               </p>
             ) : (
               <div className="mt-5 space-y-5">
-                {previewBracket
-                  .filter((match) =>
-                    ['QUARTERFINAL', 'LUCKY_LOSER'].includes(match.phase) ||
-                    (match.phase === 'SEMIFINAL' && (match.player1_id || match.player2_id)),
-                  )
+                {previewMatches
                   .map((match) => (
                     <div key={match.key} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <span className="font-semibold text-white">{match.label}</span>
                         <span className="text-xs text-slate-500">
-                          {match.phase === 'SEMIFINAL' ? 'Półfinał / rozstawienie' : 'Runda 1'}
+                          {match.phase === 'SEMIFINAL'
+                            ? 'Półfinał / rozstawienie'
+                            : match.phase === 'QUARTERFINAL' && selectedPlayers.length >= 9
+                              ? 'Ćwierćfinał / wolny los'
+                              : match.phase === 'PRELIM'
+                                ? 'Runda wstępna'
+                                : 'Runda 1'}
                         </span>
                       </div>
                       {[1, 2].map((slot) => {
@@ -337,6 +370,7 @@ export function MatchdaySetup({ players, results, onStarted }) {
                   {selectedPlayers.length === 7 && 'Rozstawiony #1 czeka w SF1.'}
                   {selectedPlayers.length === 4 && 'Półfinały: #1–#4 oraz #2–#3.'}
                   {selectedPlayers.length === 8 && 'Ćwierćfinały: #1–#8, #4–#5, #2–#7 oraz #3–#6.'}
+                  {selectedPlayers.length >= 9 && `Wolne losy: ${16 - selectedPlayers.length}. Mecze rundy wstępnej: ${selectedPlayers.length - 8}.`}
                 </p>
               </div>
             )}
@@ -344,7 +378,7 @@ export function MatchdaySetup({ players, results, onStarted }) {
 
           <button
             type="button"
-            disabled={saving || selectedPlayers.length < 4 || selectedPlayers.length > 8}
+            disabled={saving || selectedPlayers.length < 4 || selectedPlayers.length > 16}
             onClick={handleStart}
             className="w-full rounded-xl bg-emerald-600 px-5 py-4 text-base font-bold text-white shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none"
           >

@@ -47,8 +47,4 @@ export function calculatePlayerAverages({
   };
 }
 
-export function calculateLeaguePoints(placement, totalPlayers) {
-  void placement;
-  void totalPlayers;
-  return null;
-}
+export { calculateLeaguePoints } from './leagueScoring.js';

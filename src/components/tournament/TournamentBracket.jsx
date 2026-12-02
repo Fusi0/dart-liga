@@ -1,12 +1,16 @@
 import { MatchCard } from './MatchCard';
 
-const STAGES = [
-  ['QUARTERFINAL', 'Ćwierćfinały'],
-  ['LUCKY_LOSER', 'Baraż Lucky Losera'],
-  ['SEMIFINAL', 'Półfinały'],
-  ['FINAL', 'Finał'],
-  ['THIRD_PLACE', 'Mecz o 3. miejsce'],
+const STAGE_COLUMNS = [
+  { key: 'PRELIM', title: 'Runda wstępna / 1/8 finału', phases: ['PRELIM'] },
+  { key: 'QUARTERFINAL', title: 'Ćwierćfinały', phases: ['QUARTERFINAL'] },
+  { key: 'LUCKY_LOSER', title: 'Baraż Lucky Losera', phases: ['LUCKY_LOSER'] },
+  { key: 'SEMIFINAL', title: 'Półfinały', phases: ['SEMIFINAL'] },
+  { key: 'FINAL', title: 'Mecze o miejsca', phases: ['FINAL', 'THIRD_PLACE'] },
 ];
+
+function getMatchPhase(match) {
+  return match.phase || match.stage;
+}
 
 export function TournamentBracket({
   matchday,
@@ -53,28 +57,36 @@ export function TournamentBracket({
         </div>
       </header>
 
-      {STAGES.map(([phase, title]) => {
-        const stageMatches = matches.filter((match) => match.phase === phase);
-        if (!stageMatches.length) return null;
-        return (
-          <section key={phase} className="space-y-3">
-            <h2 className="text-lg font-semibold text-white">{title}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {stageMatches.map((match) => (
-                <MatchCard
-                  key={match.id}
-                  match={match}
-                  playerById={playerById}
-                  saving={saving}
-                  readOnly={readOnly}
-                  onSelectMatch={onSelectMatch}
-                  onRetryAdvance={onRetryAdvance}
-                />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <div className="-mx-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+        <div className="flex min-w-max items-start gap-3 sm:gap-4">
+          {STAGE_COLUMNS.map(({ key, title, phases }) => {
+            const stageMatches = matches.filter((match) =>
+              phases.includes(getMatchPhase(match)),
+            );
+            if (!stageMatches.length) return null;
+            return (
+              <section key={key} className="w-64 shrink-0 space-y-3">
+                <h2 className="min-h-7 text-sm font-semibold text-white sm:text-base">
+                  {title}
+                </h2>
+                <div className="space-y-3">
+                  {stageMatches.map((match) => (
+                    <MatchCard
+                      key={match.id}
+                      match={match}
+                      playerById={playerById}
+                      saving={saving}
+                      readOnly={readOnly}
+                      onSelectMatch={onSelectMatch}
+                      onRetryAdvance={onRetryAdvance}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 }

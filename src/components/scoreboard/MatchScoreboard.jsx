@@ -16,6 +16,7 @@ function playerName(playerId, playerById) {
 
 function formatName(stage) {
   return {
+    PRELIM: 'RUNDA WSTĘPNA / 1/8 FINAŁU',
     QUARTERFINAL: 'ĆWIERĆFINAŁ',
     LUCKY_LOSER: 'BARAŻ LUCKY LOSERA',
     SEMIFINAL: 'PÓŁFINAŁ',

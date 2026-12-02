@@ -1,30 +1,45 @@
-export function rankPlayers(players, results) {
-  const pointsByPlayer = new Map();
+export function rankPlayers(players, results, standings = []) {
+  const statisticsByPlayer = new Map();
   for (const result of results) {
     if (!result.player_id) continue;
     const points = Number(result.league_points);
-    pointsByPlayer.set(
-      result.player_id,
-      (pointsByPlayer.get(result.player_id) || 0) +
-        (Number.isFinite(points) ? points : 0),
-    );
+    if (!statisticsByPlayer.has(result.player_id)) {
+      statisticsByPlayer.set(result.player_id, { points: 0, wins: 0 });
+    }
+    const stats = statisticsByPlayer.get(result.player_id);
+    stats.points += Number.isFinite(points) ? points : 0;
+    if (Number(result.placement) === 1) stats.wins += 1;
   }
 
+  const standingsByPlayer = new Map(
+    standings.map((standing) => [standing.id || standing.player_id, standing]),
+  );
   return [...players].sort((a, b) => {
+    const aStanding = standingsByPlayer.get(a.id);
+    const bStanding = standingsByPlayer.get(b.id);
+    const aStats = statisticsByPlayer.get(a.id) || { points: 0, wins: 0 };
+    const bStats = statisticsByPlayer.get(b.id) || { points: 0, wins: 0 };
     const pointsDifference =
-      (pointsByPlayer.get(b.id) || 0) - (pointsByPlayer.get(a.id) || 0);
+      Number(bStanding?.leaguePoints ?? bStats.points) -
+      Number(aStanding?.leaguePoints ?? aStats.points);
     if (pointsDifference) return pointsDifference;
-    const createdDifference = (a.created_at || '').localeCompare(
-      b.created_at || '',
-    );
-    if (createdDifference) return createdDifference;
+    const winsDifference =
+      Number(bStanding?.wins ?? bStats.wins) -
+      Number(aStanding?.wins ?? aStats.wins);
+    if (winsDifference) return winsDifference;
+    const averageDifference =
+      Number(bStanding?.overall3DA || 0) - Number(aStanding?.overall3DA || 0);
+    if (averageDifference) return averageDifference;
+    const legsDifference =
+      Number(bStanding?.legsDiff || 0) - Number(aStanding?.legsDiff || 0);
+    if (legsDifference) return legsDifference;
     return (a.name || '').localeCompare(b.name || '', 'pl');
   });
 }
 
 export function createBracket(orderedPlayers, playThirdPlace = true) {
-  if (orderedPlayers.length < 4 || orderedPlayers.length > 8) {
-    throw new RangeError('Turniej musi obejmować od 4 do 8 graczy.');
+  if (orderedPlayers.length < 4 || orderedPlayers.length > 16) {
+    throw new RangeError('Turniej musi obejmować od 4 do 16 graczy.');
   }
 
   const ids = orderedPlayers.map((player) => player.id);
@@ -92,7 +107,7 @@ export function createBracket(orderedPlayers, playThirdPlace = true) {
     winnerTo(qf3, semifinals[0], 2);
     winnerTo(qf1, semifinals[1], 1);
     winnerTo(qf2, semifinals[1], 2);
-  } else {
+  } else if (ids.length === 8) {
     const qf1 = add('QF1', 'Ćwierćfinał 1', 'QUARTERFINAL', ids[0], ids[7]);
     const qf2 = add('QF2', 'Ćwierćfinał 2', 'QUARTERFINAL', ids[3], ids[4]);
     const qf3 = add('QF3', 'Ćwierćfinał 3', 'QUARTERFINAL', ids[1], ids[6]);
@@ -105,6 +120,50 @@ export function createBracket(orderedPlayers, playThirdPlace = true) {
     winnerTo(qf2, semifinals[0], 2);
     winnerTo(qf3, semifinals[1], 1);
     winnerTo(qf4, semifinals[1], 2);
+  } else {
+    const quarterfinals = [
+      add('QF1', 'Ćwierćfinał 1', 'QUARTERFINAL'),
+      add('QF2', 'Ćwierćfinał 2', 'QUARTERFINAL'),
+      add('QF3', 'Ćwierćfinał 3', 'QUARTERFINAL'),
+      add('QF4', 'Ćwierćfinał 4', 'QUARTERFINAL'),
+    ];
+    const entrySlots = [
+      [1, 16, 0, 1],
+      [8, 9, 0, 2],
+      [4, 13, 1, 1],
+      [5, 12, 1, 2],
+      [2, 15, 2, 1],
+      [7, 10, 2, 2],
+      [3, 14, 3, 1],
+      [6, 11, 3, 2],
+    ];
+    let prelimIndex = 0;
+    for (const [firstSeed, secondSeed, quarterfinalIndex, slot] of entrySlots) {
+      const quarterfinal = quarterfinals[quarterfinalIndex];
+      if (secondSeed > ids.length) {
+        quarterfinal[`player${slot}_id`] = ids[firstSeed - 1];
+        continue;
+      }
+
+      prelimIndex += 1;
+      const prelim = add(
+        `PRE${prelimIndex}`,
+        `Runda wstępna ${prelimIndex}`,
+        'PRELIM',
+        ids[firstSeed - 1],
+        ids[secondSeed - 1],
+      );
+      winnerTo(prelim, quarterfinal, slot);
+    }
+
+    semifinals = [
+      add('SF1', 'Półfinał 1', 'SEMIFINAL'),
+      add('SF2', 'Półfinał 2', 'SEMIFINAL'),
+    ];
+    winnerTo(quarterfinals[0], semifinals[0], 1);
+    winnerTo(quarterfinals[1], semifinals[0], 2);
+    winnerTo(quarterfinals[2], semifinals[1], 1);
+    winnerTo(quarterfinals[3], semifinals[1], 2);
   }
 
   const final = add('F', 'Finał', 'FINAL');
@@ -116,6 +175,12 @@ export function createBracket(orderedPlayers, playThirdPlace = true) {
     if (thirdPlace) loserTo(semifinal, thirdPlace, index + 1);
   });
 
+  if (ids.length >= 9) {
+    return [
+      ...matches.filter((match) => match.phase === 'PRELIM'),
+      ...matches.filter((match) => match.phase !== 'PRELIM'),
+    ];
+  }
   return matches;
 }
 
@@ -149,8 +214,11 @@ export function calculatePlacements(matches, playThirdPlace, totalPlayers) {
     place(getLoser(matchByKey.get('LL')), 5);
   } else if (totalPlayers >= 6) {
     matches
-      .filter((match) => match.phase === 'QUARTERFINAL')
+      .filter((match) => (match.phase || match.stage) === 'QUARTERFINAL')
       .forEach((match) => place(getLoser(match), 5));
   }
+  matches
+    .filter((match) => (match.phase || match.stage) === 'PRELIM')
+    .forEach((match) => place(getLoser(match), 9));
   return placements;
 }
