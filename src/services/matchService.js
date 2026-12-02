@@ -51,6 +51,21 @@ export async function startMatch(matchId) {
     return data;
 }
 
+export async function setMatchStartingPlayer(matchId, startingPlayerId) {
+    const updates = { starting_player_id: startingPlayerId };
+    if (startingPlayerId) updates.status = 'IN_PROGRESS';
+
+    const { data, error } = await supabase
+        .from('matches')
+        .update(updates)
+        .eq('id', matchId)
+        .select('*')
+        .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Nie udało się zapisać rozpoczynającego gracza.');
+    return data;
+}
+
 export async function saveCompletedLeg(match, state, legId) {
     if (state.status !== 'FINISHED' || state.winnerIndex == null) {
         throw new Error('Leg musi być zakończony, aby zapisać jego wynik.');
@@ -80,13 +95,18 @@ export async function saveCompletedLeg(match, state, legId) {
     if (lookupLegError) throw lookupLegError;
 
     if (!existingLeg) {
+        const legStartingPlayerId =
+            state.players[state.startingPlayerIndex]?.id;
+        if (!legStartingPlayerId) {
+            throw new Error('Nie udało się ustalić rozpoczynającego lega.');
+        }
         const { data: savedLeg, error: legError } = await supabase
             .from('legs')
             .insert({
                 id: legId,
                 match_id: match.id,
                 leg_number: legNumber,
-                starting_player_id: state.players[state.startingPlayerIndex].id,
+                starting_player_id: legStartingPlayerId,
                 winner_id: winner.id,
                 checkout_score: state.lastEvent?.checkoutPoints ?? null,
                 darts_thrown_winner: winner.dartsThrown,

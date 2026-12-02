@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  setMatchStartingPlayer,
   saveCompletedLeg,
   startMatch,
 } from '../../services/matchService';
@@ -25,6 +26,38 @@ function formatName(stage) {
   }[stage] || stage;
 }
 
+function firstLegStartingPlayerId(match, historicalLegs) {
+  return match.starting_player_id ||
+    historicalLegs.find(
+      (leg) => leg.match_id === match.id && Number(leg.leg_number) === 1,
+    )?.starting_player_id ||
+    match.player1_id;
+}
+
+function createMatchLegState(match, playerById, legNumber) {
+  const bullWinnerIndex =
+    match.starting_player_id === match.player1_id ? 0 : 1;
+  const startingPlayerIndex =
+    legNumber % 2 === 1 ? bullWinnerIndex : 1 - bullWinnerIndex;
+  return createLegState({
+    startingScore: match.starting_score,
+    checkoutMode: match.checkout_mode,
+    startingPlayerIndex,
+    players: [
+      {
+        id: match.player1_id,
+        name: playerName(match.player1_id, playerById),
+        legsWon: match.player1_legs || 0,
+      },
+      {
+        id: match.player2_id,
+        name: playerName(match.player2_id, playerById),
+        legsWon: match.player2_legs || 0,
+      },
+    ],
+  });
+}
+
 export function MatchScoreboard({
   match,
   matchday,
@@ -47,6 +80,18 @@ export function MatchScoreboard({
   const session =
     liveSession?.matchId === match.id ? liveSession : null;
   const state = session?.state || null;
+  const completedLegs =
+    (Number(match.player1_legs) || 0) + (Number(match.player2_legs) || 0);
+  const hasPlayedLegs =
+    completedLegs > 0 ||
+    historicalLegs.some((leg) => leg.match_id === match.id);
+  const isMatchFinished = match.status === 'FINISHED';
+  const showBullThrow =
+    !loadingStats &&
+    !state &&
+    !isMatchFinished &&
+    !match.starting_player_id &&
+    !hasPlayedLegs;
 
   const loadStats = useCallback(async () => {
     const legs = await fetchLegStats();
@@ -74,27 +119,16 @@ export function MatchScoreboard({
     setSaving(true);
     setError('');
     try {
-      const updatedMatch = await startMatch(match.id);
+      const starterId = firstLegStartingPlayerId(match, historicalLegs);
+      const updatedMatch = match.starting_player_id
+        ? await startMatch(match.id)
+        : await setMatchStartingPlayer(match.id, starterId);
       onMatchUpdated(updatedMatch);
-      const completedLegs =
-        (updatedMatch.player1_legs || 0) + (updatedMatch.player2_legs || 0);
-      const legState = createLegState({
-        startingScore: updatedMatch.starting_score,
-        checkoutMode: updatedMatch.checkout_mode,
-        startingPlayerIndex: completedLegs % 2,
-        players: [
-          {
-            id: updatedMatch.player1_id,
-            name: playerName(updatedMatch.player1_id, playerById),
-            legsWon: updatedMatch.player1_legs || 0,
-          },
-          {
-            id: updatedMatch.player2_id,
-            name: playerName(updatedMatch.player2_id, playerById),
-            legsWon: updatedMatch.player2_legs || 0,
-          },
-        ],
-      });
+      const legState = createMatchLegState(
+        updatedMatch,
+        playerById,
+        completedLegs + 1,
+      );
       onLiveSessionChange({
         matchId: match.id,
         state: legState,
@@ -102,6 +136,38 @@ export function MatchScoreboard({
       });
     } catch (startError) {
       setError(`Nie udało się rozpocząć lega: ${startError.message}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleBullWinner(playerId) {
+    setSaving(true);
+    setError('');
+    try {
+      const updatedMatch = await setMatchStartingPlayer(match.id, playerId);
+      onMatchUpdated(updatedMatch);
+      onLiveSessionChange({
+        matchId: match.id,
+        state: createMatchLegState(updatedMatch, playerById, 1),
+        pendingLegId: null,
+      });
+    } catch (startError) {
+      setError(`Nie udało się zapisać rozpoczynającego gracza: ${startError.message}`);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function changeStartingPlayer() {
+    setSaving(true);
+    setError('');
+    try {
+      const updatedMatch = await setMatchStartingPlayer(match.id, null);
+      onMatchUpdated(updatedMatch);
+      onLiveSessionChange(null);
+    } catch (startError) {
+      setError(`Nie udało się zmienić rozpoczynającego: ${startError.message}`);
     } finally {
       setSaving(false);
     }
@@ -199,7 +265,6 @@ export function MatchScoreboard({
     persistFinishedLeg,
   ]);
 
-  const isMatchFinished = match.status === 'FINISHED';
   const matchWinner = playerName(match.winner_id, playerById);
   const targetLegs = Math.ceil(match.best_of / 2);
 
@@ -254,6 +319,55 @@ export function MatchScoreboard({
                 Wróć do zaktualizowanej drabinki
               </button>
             </section>
+          ) : !state && loadingStats ? (
+            <section
+              role="status"
+              className="my-auto mx-auto w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center sm:rounded-3xl sm:p-8"
+            >
+              <p className="font-semibold text-slate-300">Wczytywanie danych meczu…</p>
+            </section>
+          ) : showBullThrow ? (
+            <section className="my-auto mx-auto w-full max-w-2xl rounded-2xl border border-emerald-800 bg-slate-900 p-5 text-center shadow-xl sm:rounded-3xl sm:p-8">
+              <p className="text-sm font-bold uppercase tracking-widest text-emerald-400">
+                {formatName(match.stage)}
+              </p>
+              <h1 className="mt-3 text-2xl font-black text-white sm:text-3xl">
+                🎯 Rzut do bulla (Throw for Bull)
+              </h1>
+              <p className="mt-3 text-sm text-slate-400 sm:text-base">
+                Kto rzucił bliżej środka tarczy, ten rozpoczyna 1. lega
+              </p>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                {[match.player1_id, match.player2_id].map((playerId) => (
+                  <button
+                    key={playerId}
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleBullWinner(playerId)}
+                    className="min-h-24 rounded-2xl border border-slate-700 bg-slate-950 px-4 py-5 text-left transition hover:border-emerald-500 hover:bg-emerald-950/40 disabled:cursor-wait disabled:opacity-50"
+                  >
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Zaczyna:
+                    </span>
+                    <span className="mt-1 block truncate text-xl font-bold text-white">
+                      {playerName(playerId, playerById)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  const starterId =
+                    Math.random() < 0.5 ? match.player1_id : match.player2_id;
+                  handleBullWinner(starterId);
+                }}
+                className="mt-4 rounded-lg px-4 py-2 text-sm font-semibold text-slate-400 transition hover:bg-slate-800 hover:text-white disabled:opacity-50"
+              >
+                🎲 Losuj rozpoczynającego
+              </button>
+            </section>
           ) : !state ? (
             <section className="my-auto mx-auto w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center sm:rounded-3xl sm:p-8">
               <p className="text-sm font-bold uppercase tracking-widest text-emerald-400">
@@ -291,6 +405,7 @@ export function MatchScoreboard({
                     key={player.id}
                     player={player}
                     active={state.currentPlayerIndex === index && state.status !== 'FINISHED'}
+                    startsLeg={state.startingPlayerIndex === index}
                     match={match}
                     matchdayId={matchday.id}
                     historicalLegs={historicalLegs}
@@ -299,14 +414,26 @@ export function MatchScoreboard({
                   />
                 ))}
               </div>
-              <div className="flex flex-none items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5">
+              <div className="flex flex-none flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5">
                 <p className="text-[11px] text-slate-400 sm:text-sm">
                   Wynik meczu: <b className="text-white">{match.player1_legs || 0}–{match.player2_legs || 0}</b>
                   <span className="ml-1 text-[9px] sm:ml-2 sm:text-xs">· do {targetLegs} legów</span>
                 </p>
-                <p className="truncate text-[10px] font-semibold text-emerald-300 sm:text-sm">
-                  Rzuca: {playerName(state.players[state.currentPlayerIndex]?.id, playerById)}
-                </p>
+                <div className="flex items-center gap-3">
+                  <p className="truncate text-[10px] font-semibold text-emerald-300 sm:text-sm">
+                    Rzuca: {playerName(state.players[state.currentPlayerIndex]?.id, playerById)}
+                  </p>
+                  {completedLegs === 0 && state.dartLog.length === 0 && (
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={changeStartingPlayer}
+                      className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-[9px] font-semibold text-slate-300 hover:border-emerald-500 hover:text-white disabled:opacity-50 sm:text-xs"
+                    >
+                      Zmień rozpoczynającego
+                    </button>
+                  )}
+                </div>
               </div>
               <DartKeypad
                 onDart={handleDart}

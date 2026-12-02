@@ -267,12 +267,12 @@ export function undoLastDart(state) {
   if (state.status === 'FINISHED' && state.winnerIndex != null) {
     players[state.winnerIndex].legsWon -= 1;
   }
-  let restored = createLegState(
-    state.startingScore,
-    state.checkoutMode,
+  let restored = createLegState({
+    startingScore: state.startingScore,
+    checkoutMode: state.checkoutMode,
     players,
-    state.startingPlayerIndex,
-  );
+    startingPlayerIndex: state.startingPlayerIndex,
+  });
   for (const token of state.throws.slice(0, -1)) {
     restored = throwDart(restored, token, state.checkoutMode);
   }

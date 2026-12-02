@@ -8,6 +8,7 @@ function averageLabel(value) {
 export function PlayerScoreCard({
   player,
   active,
+  startsLeg,
   match,
   matchdayId,
   historicalLegs,
@@ -38,6 +39,15 @@ export function PlayerScoreCard({
           <p className="truncate text-xs font-semibold text-slate-300 sm:text-sm">
             {player.nickname || player.name}
           </p>
+          {startsLeg && (
+            <span
+              aria-label="Rozpoczynał ten leg"
+              title="Rozpoczynał ten leg"
+              className="shrink-0 text-[10px]"
+            >
+              🎯
+            </span>
+          )}
           <p className="text-3xl font-black leading-none tabular-nums tracking-tight text-white sm:text-4xl">
             {player.score}
           </p>
