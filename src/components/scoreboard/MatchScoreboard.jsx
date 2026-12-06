@@ -6,6 +6,13 @@ import {
 } from '../../services/matchService';
 import { fetchLegStats } from '../../services/statsService';
 import { createLegState, throwDart, undoLastDart } from '../../utils/dartEngine';
+import {
+  speakBust,
+  speakCheckout,
+  speakRequired,
+  speakTurnScore,
+  stopDartCaller,
+} from '../../utils/dartCaller';
 import { DartKeypad } from './DartKeypad';
 import { PlayerScoreCard } from './PlayerScoreCard';
 
@@ -68,6 +75,13 @@ export function MatchScoreboard({
   onMatchUpdated,
   onLegSaved,
 }) {
+  const [isCallerEnabled, setIsCallerEnabled] = useState(() => {
+    try {
+      return window.localStorage.getItem('dart_caller_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [historicalLegs, setHistoricalLegs] = useState([]);
   const [loadingStats, setLoadingStats] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -134,6 +148,7 @@ export function MatchScoreboard({
         state: legState,
         pendingLegId: null,
       });
+      announceStarterRequired(legState);
     } catch (startError) {
       setError(`Nie udało się rozpocząć lega: ${startError.message}`);
     } finally {
@@ -147,11 +162,13 @@ export function MatchScoreboard({
     try {
       const updatedMatch = await setMatchStartingPlayer(match.id, playerId);
       onMatchUpdated(updatedMatch);
+      const legState = createMatchLegState(updatedMatch, playerById, 1);
       onLiveSessionChange({
         matchId: match.id,
-        state: createMatchLegState(updatedMatch, playerById, 1),
+        state: legState,
         pendingLegId: null,
       });
+      announceStarterRequired(legState);
     } catch (startError) {
       setError(`Nie udało się zapisać rozpoczynającego gracza: ${startError.message}`);
     } finally {
@@ -210,6 +227,24 @@ export function MatchScoreboard({
     if (!state || state.status === 'FINISHED') return;
     try {
       const nextState = throwDart(state, token, match.checkout_mode);
+      if (isCallerEnabled) {
+        if (nextState.lastEvent?.type === 'CHECKOUT') {
+          const winner = nextState.players[nextState.winnerIndex];
+          speakCheckout({ isMatchWin: winner.legsWon >= targetLegs });
+        } else if (nextState.lastEvent?.type === 'BUST') {
+          speakBust();
+          speakRequired(
+            nextState.players[nextState.currentPlayerIndex]?.score,
+          );
+        } else if (nextState.currentPlayerIndex !== state.currentPlayerIndex) {
+          const lastTurn =
+            nextState.players[state.currentPlayerIndex]?.turns.slice(-1)[0];
+          speakTurnScore(lastTurn?.pointsScored);
+          speakRequired(
+            nextState.players[nextState.currentPlayerIndex]?.score,
+          );
+        }
+      }
       setSaveFailed(false);
       setError('');
       const pendingLegId =
@@ -228,6 +263,7 @@ export function MatchScoreboard({
 
   function undoDart() {
     if (!state || !state.throws.length) return;
+    if (isCallerEnabled) stopDartCaller();
     const restored = undoLastDart(state);
     onLiveSessionChange({
       matchId: match.id,
@@ -268,6 +304,25 @@ export function MatchScoreboard({
   const matchWinner = playerName(match.winner_id, playerById);
   const targetLegs = Math.ceil(match.best_of / 2);
 
+  function toggleCaller() {
+    const nextEnabled = !isCallerEnabled;
+    setIsCallerEnabled(nextEnabled);
+    if (!nextEnabled) stopDartCaller();
+    try {
+      window.localStorage.setItem(
+        'dart_caller_enabled',
+        String(nextEnabled),
+      );
+    } catch {
+      // Audio can still be toggled for this session if storage is unavailable.
+    }
+  }
+
+  function announceStarterRequired(legState) {
+    if (!isCallerEnabled) return;
+    speakRequired(legState.players[legState.startingPlayerIndex]?.score);
+  }
+
   return (
     <main className="fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-slate-950 text-white">
       <header className="z-10 flex-none border-b border-slate-800 bg-slate-950/95 px-2 py-1.5 backdrop-blur sm:px-6 sm:py-2">
@@ -279,6 +334,14 @@ export function MatchScoreboard({
             >
               <span className="sm:hidden">← Drabinka</span>
               <span className="hidden sm:inline">← Wróć do drabinki</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleCaller}
+              aria-pressed={isCallerEnabled}
+              className="shrink-0 rounded-md border border-slate-700 px-2 py-1.5 text-[10px] font-semibold text-slate-200 hover:border-emerald-500 hover:text-white sm:rounded-lg sm:px-3 sm:py-2 sm:text-sm"
+            >
+              {isCallerEnabled ? '🔊 Lektor WŁ.' : '🔇 Wyciszony'}
             </button>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[9px] font-bold tracking-[0.14em] text-emerald-400 sm:text-xs">
