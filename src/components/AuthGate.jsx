@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
-const TEAM_EMAIL = 'dart@czutka.pl';
+const TEAM_EMAIL = 'admin.dart@czutka.pl';
 
 export function AuthGate({ children }) {
   const [session, setSession] = useState(null);
