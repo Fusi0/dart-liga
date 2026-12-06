@@ -1,15 +1,10 @@
-const VALUES = Array.from({ length: 20 }, (_, index) => index + 1);
-const DARTS = [
-  ...VALUES.map((value) => ({ token: `T${value}`, points: value * 3 })),
-  ...VALUES.map((value) => ({
-    token: `D${value}`,
-    points: value * 2,
-    isDouble: true,
-  })),
-  ...VALUES.map((value) => ({ token: `S${value}`, points: value })),
-  { token: 'BULL', points: 50, isDouble: true },
-  { token: '25', points: 25 },
-];
+import {
+  CHECKOUT_TABLE,
+  getCheckoutSuggestion,
+} from './dartsEngine.ts';
+
+export { CHECKOUT_TABLE, getCheckoutSuggestion };
+export const getCheckoutHint = getCheckoutSuggestion;
 
 function parseDart(input) {
   if (input && typeof input === 'object') {
@@ -294,40 +289,6 @@ export function getPlayerAverage(playerOrTurns) {
   return darts ? (points / darts) * 3 : 0;
 }
 
-export function getCheckoutHint(remaining, dartsLeft = 3, checkoutMode = 'DOUBLE_OUT') {
-  if (
-    !Number.isInteger(remaining) ||
-    remaining < 1 ||
-    remaining > 170 ||
-    !Number.isInteger(dartsLeft) ||
-    dartsLeft < 1 ||
-    dartsLeft > 3
-  ) {
-    return null;
-  }
-
-  function search(score, count) {
-    for (const dart of DARTS) {
-      if (dart.points > score) continue;
-      if (count === 1) {
-        const validFinish =
-          score === dart.points &&
-          (checkoutMode === 'STRAIGHT_OUT' || dart.isDouble);
-        if (validFinish) return [dart.token];
-      } else if (dart.points < score) {
-        const rest = search(score - dart.points, count - 1);
-        if (rest) return [dart.token, ...rest];
-      }
-    }
-    return null;
-  }
-
-  const result = search(remaining, dartsLeft);
-  return result ? result.join(' → ') : null;
-}
-
-export const getCheckoutSuggestion = getCheckoutHint;
-
 export function evaluateTurn(
   currentRemaining,
   scored,
@@ -357,10 +318,3 @@ export function evaluateTurn(
     isCheckout: false,
   };
 }
-
-export const CHECKOUT_TABLE = Object.fromEntries(
-  Array.from({ length: 169 }, (_, index) => index + 2).map((score) => [
-    score,
-    getCheckoutHint(score),
-  ]),
-);

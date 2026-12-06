@@ -1,4 +1,7 @@
-import { getCheckoutHint } from '../../utils/dartEngine';
+import {
+  CHECKOUT_TABLE,
+  getCheckoutSuggestion,
+} from '../../utils/dartsEngine.ts';
 import { calculatePlayerAverages } from '../../utils/statsCalculator';
 
 function averageLabel(value) {
@@ -13,7 +16,6 @@ export function PlayerScoreCard({
   matchdayId,
   historicalLegs,
   currentPlayers,
-  checkoutMode,
 }) {
   const currentTurn =
     player.isTurnActive ? player.turns[player.turns.length - 1] : null;
@@ -21,7 +23,15 @@ export function PlayerScoreCard({
   const dartsLeft = player.isTurnActive
     ? Math.max(1, 3 - player.dartsInTurn)
     : 3;
-  const hint = getCheckoutHint(player.score, dartsLeft, checkoutMode);
+  const hasTableCheckout = CHECKOUT_TABLE[player.score] != null;
+  const hasOneDartCheckout =
+    player.score === 50 ||
+    (player.score >= 2 && player.score <= 40 && player.score % 2 === 0);
+  const suggestion =
+    hasTableCheckout || hasOneDartCheckout
+      ? getCheckoutSuggestion(player.score, dartsLeft)
+      : null;
+  const hint = suggestion?.split(' ').join(' → ') || null;
   const averages = calculatePlayerAverages({
     playerId: player.id,
     matchId: match.id,

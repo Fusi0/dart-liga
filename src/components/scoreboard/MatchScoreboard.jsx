@@ -473,7 +473,6 @@ export function MatchScoreboard({
                     matchdayId={matchday.id}
                     historicalLegs={historicalLegs}
                     currentPlayers={state.players}
-                    checkoutMode={match.checkout_mode}
                   />
                 ))}
               </div>

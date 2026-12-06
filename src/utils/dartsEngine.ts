@@ -154,10 +154,20 @@ const IMPOSSIBLE_SCORES = new Set([
   179, 178, 176, 175, 173, 172, 169, 166, 163,
 ]);
 
-export function getCheckoutSuggestion(remaining: number): string | null {
+export function getCheckoutSuggestion(
+  remaining: number,
+  dartsLeft = 3,
+): string | null {
   if (remaining > 170 || remaining < 2) return null;
+  if (!Number.isInteger(dartsLeft) || dartsLeft < 1 || dartsLeft > 3) {
+    return null;
+  }
+  if (remaining === 50 && dartsLeft === 1) return 'Bull';
   if (remaining <= 40 && remaining % 2 === 0) return `D${remaining / 2}`;
-  return CHECKOUT_TABLE[remaining] ?? null;
+
+  const suggestion = CHECKOUT_TABLE[remaining];
+  if (!suggestion || suggestion.split(' ').length > dartsLeft) return null;
+  return suggestion;
 }
 
 export interface TurnEvaluation {
