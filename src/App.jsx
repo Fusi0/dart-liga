@@ -19,7 +19,7 @@ const EMPTY_RECORDS = {
   fastestLeg: null,
 };
 
-function AuthenticatedApp() {
+function AuthenticatedApp({ isAdmin }) {
   const [activeView, setActiveView] = useState('leaderboard');
   const [leaderboardData, setLeaderboardData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -60,6 +60,7 @@ function AuthenticatedApp() {
   }, [activeView]);
 
   async function handleNewTournament() {
+    if (!isAdmin) return;
     setError('');
     try {
       const activeMatchday = await fetchActiveMatchday();
@@ -115,7 +116,8 @@ function AuthenticatedApp() {
           records={leaderboardData?.records || EMPTY_RECORDS}
           finishedMatchdays={leaderboardData?.history.length || 0}
           loading={loading}
-          onNewTournament={handleNewTournament}
+          isAdmin={isAdmin}
+          onNewTournament={isAdmin ? handleNewTournament : undefined}
         />
       )}
 
@@ -129,12 +131,13 @@ function AuthenticatedApp() {
       {activeView === 'tournament' && newTournamentSetup && (
         <MatchdaySetup
           {...newTournamentSetup}
+          isAdmin={isAdmin}
           onStarted={handleTournamentStarted}
         />
       )}
 
       <div className={activeView === 'tournament' && !newTournamentSetup ? '' : 'hidden'}>
-        <LeagueApp key={tournamentKey} />
+        <LeagueApp key={tournamentKey} isAdmin={isAdmin} />
       </div>
     </div>
   );
@@ -143,7 +146,9 @@ function AuthenticatedApp() {
 export default function App() {
   return (
     <AuthGate>
-      <AuthenticatedApp />
+      {({ isAdmin }) => (
+        <AuthenticatedApp isAdmin={isAdmin} />
+      )}
     </AuthGate>
   );
 }

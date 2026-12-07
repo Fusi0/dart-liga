@@ -6,6 +6,7 @@ import {
 } from '../../services/matchdayService';
 import { createBracket, rankPlayers } from '../../utils/bracketGenerator';
 import { fetchLeaderboardData } from '../../services/leaderboardService';
+import { formatOperationError } from '../../utils/errorMessages';
 
 const STARTING_SCORES = [301, 401, 501];
 const BEST_OF_OPTIONS = [1, 3, 5];
@@ -14,7 +15,13 @@ function playerName(playerId, playerById) {
   return playerId ? playerById.get(playerId)?.name || 'Nieznany gracz' : 'Oczekuje na awans';
 }
 
-export function MatchdaySetup({ players, results, standings, onStarted }) {
+export function MatchdaySetup({
+  players = [],
+  results = [],
+  standings,
+  onStarted,
+  isAdmin = false,
+}) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [startingScore, setStartingScore] = useState(501);
   const [checkoutMode, setCheckoutMode] = useState('DOUBLE_OUT');
@@ -117,6 +124,7 @@ export function MatchdaySetup({ players, results, standings, onStarted }) {
   }
 
   async function handleStart() {
+    if (!isAdmin) return;
     setError('');
     if (selectedPlayers.length < 4 || selectedPlayers.length > 16) {
       setError('Wybierz od 4 do 16 obecnych graczy.');
@@ -173,17 +181,54 @@ export function MatchdaySetup({ players, results, standings, onStarted }) {
         try {
           await deleteEmptyMatchday(matchday.id);
         } catch (cleanupError) {
-          setError(
-            `Start nie powiódł się: ${startError.message}. Nie udało się też usunąć pustej kolejki: ${cleanupError.message}`,
+          const permissionError = [startError, cleanupError].find(
+            (failure) =>
+              failure.code === '42501' ||
+              /permission denied/i.test(failure.message || ''),
           );
+          setError(permissionError
+            ? formatOperationError(permissionError, '')
+            : `Start nie powiódł się: ${startError.message}. Nie udało się też usunąć pustej kolejki: ${cleanupError.message}`);
           setSaving(false);
           return;
         }
       }
-      setError(`Nie udało się rozpocząć kolejki: ${startError.message}`);
+      setError(formatOperationError(startError, 'Nie udało się rozpocząć kolejki'));
     } finally {
       setSaving(false);
     }
+  }
+
+  if (!isAdmin) {
+    return (
+      <section className="mx-auto max-w-6xl space-y-6 py-6">
+        <header>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-400">
+            Podgląd ligi
+          </p>
+          <h1 className="mt-2 text-3xl font-bold text-white">Brak aktywnego turnieju</h1>
+          <p className="mt-2 max-w-2xl text-slate-400">
+            Zarządzanie turniejem jest dostępne na koncie prowadzącego.
+          </p>
+        </header>
+        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+          <h2 className="text-xl font-semibold text-white">Aktywni gracze</h2>
+          <ul className="mt-4 divide-y divide-slate-800">
+            {players.map((player) => (
+              <li key={player.id} className="py-3 text-slate-200">
+                {player.name}
+                {player.nickname && (
+                  <span className="ml-2 text-sm text-slate-500">{player.nickname}</span>
+                )}
+              </li>
+            ))}
+            {players.length === 0 && (
+              <li className="py-3 text-sm text-slate-500">Brak aktywnych graczy.</li>
+            )}
+          </ul>
+        </section>
+      </section>
+    );
   }
 
   return (

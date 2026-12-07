@@ -20,6 +20,7 @@ export function TournamentBracket({
   onSelectMatch,
   onRetryAdvance,
   onNewMatchday,
+  isAdmin,
 }) {
   const playerById = new Map(players.map((player) => [player.id, player]));
   const readOnly = matchday.status === 'FINISHED';
@@ -45,8 +46,13 @@ export function TournamentBracket({
           <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${readOnly ? 'bg-slate-800 text-slate-300' : 'bg-emerald-950 text-emerald-300'}`}>
             {readOnly ? 'Kolejka zakończona' : 'W trakcie'}
           </span>
+          {!isAdmin && (
+            <span className="text-xs text-slate-500">
+          Zarządzanie turniejem ma konto prowadzącego
+            </span>
+          )}
           {readOnly && (
-            <button
+            isAdmin && <button
               type="button"
               onClick={onNewMatchday}
               className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
@@ -77,6 +83,7 @@ export function TournamentBracket({
                       playerById={playerById}
                       saving={saving}
                       readOnly={readOnly}
+                      isAdmin={isAdmin}
                       onSelectMatch={onSelectMatch}
                       onRetryAdvance={onRetryAdvance}
                     />

@@ -24,6 +24,7 @@ export function LeaderboardView({
   records,
   finishedMatchdays,
   loading,
+  isAdmin,
   onNewTournament,
 }) {
   const highFinish = records.highFinish;
@@ -45,13 +46,15 @@ export function LeaderboardView({
             Klasyfikacja i rekordy sezonu
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onNewTournament}
-          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500"
-        >
-          + Nowy turniej
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={onNewTournament}
+            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500"
+          >
+            + Nowy turniej
+          </button>
+        )}
       </header>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">

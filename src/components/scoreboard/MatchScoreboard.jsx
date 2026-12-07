@@ -15,6 +15,7 @@ import {
 } from '../../utils/dartCaller';
 import { DartKeypad } from './DartKeypad';
 import { PlayerScoreCard } from './PlayerScoreCard';
+import { formatOperationError } from '../../utils/errorMessages';
 
 function playerName(playerId, playerById) {
   return playerById.get(playerId)?.nickname ||
@@ -74,6 +75,7 @@ export function MatchScoreboard({
   onBack,
   onMatchUpdated,
   onLegSaved,
+  isAdmin,
 }) {
   const [isCallerEnabled, setIsCallerEnabled] = useState(() => {
     try {
@@ -130,6 +132,7 @@ export function MatchScoreboard({
   }, []);
 
   async function beginLeg() {
+    if (!isAdmin) return;
     setSaving(true);
     setError('');
     try {
@@ -150,13 +153,14 @@ export function MatchScoreboard({
       });
       announceStarterRequired(legState);
     } catch (startError) {
-      setError(`Nie udało się rozpocząć lega: ${startError.message}`);
+      setError(formatOperationError(startError, 'Nie udało się rozpocząć lega'));
     } finally {
       setSaving(false);
     }
   }
 
   async function handleBullWinner(playerId) {
+    if (!isAdmin) return;
     setSaving(true);
     setError('');
     try {
@@ -170,13 +174,14 @@ export function MatchScoreboard({
       });
       announceStarterRequired(legState);
     } catch (startError) {
-      setError(`Nie udało się zapisać rozpoczynającego gracza: ${startError.message}`);
+      setError(formatOperationError(startError, 'Nie udało się zapisać rozpoczynającego gracza'));
     } finally {
       setSaving(false);
     }
   }
 
   async function changeStartingPlayer() {
+    if (!isAdmin) return;
     setSaving(true);
     setError('');
     try {
@@ -184,13 +189,14 @@ export function MatchScoreboard({
       onMatchUpdated(updatedMatch);
       onLiveSessionChange(null);
     } catch (startError) {
-      setError(`Nie udało się zmienić rozpoczynającego: ${startError.message}`);
+      setError(formatOperationError(startError, 'Nie udało się zmienić rozpoczynającego'));
     } finally {
       setSaving(false);
     }
   }
 
   const persistFinishedLeg = useCallback(async (nextState, pendingLegId) => {
+    if (!isAdmin) return;
     setSaving(true);
     setError('');
     setSaveFailed(false);
@@ -202,7 +208,7 @@ export function MatchScoreboard({
         pendingLegId,
       );
     } catch (saveError) {
-      setError(`Nie udało się zapisać lega: ${saveError.message}`);
+      setError(formatOperationError(saveError, 'Nie udało się zapisać lega'));
       setSaveFailed(true);
       setSaving(false);
       return;
@@ -213,7 +219,7 @@ export function MatchScoreboard({
     try {
       await onLegSaved(updatedMatch);
     } catch (advanceError) {
-      setError(`Leg zapisano, ale nie udało się zaktualizować drabinki: ${advanceError.message}`);
+      setError(formatOperationError(advanceError, 'Leg zapisano, ale nie udało się zaktualizować drabinki'));
     }
     try {
       await loadStats();
@@ -221,10 +227,10 @@ export function MatchScoreboard({
       setError(`Leg zapisano, ale nie udało się odświeżyć statystyk: ${statsError.message}`);
     }
     setSaving(false);
-  }, [match, onLegSaved, onLiveSessionChange, onMatchUpdated, loadStats]);
+  }, [isAdmin, match, onLegSaved, onLiveSessionChange, onMatchUpdated, loadStats]);
 
   async function handleDart(token) {
-    if (!state || state.status === 'FINISHED') return;
+    if (!isAdmin || !state || state.status === 'FINISHED') return;
     try {
       const nextState = throwDart(state, token, match.checkout_mode);
       if (isCallerEnabled) {
@@ -262,7 +268,7 @@ export function MatchScoreboard({
   }
 
   function undoDart() {
-    if (!state || !state.throws.length) return;
+    if (!isAdmin || !state || !state.throws.length) return;
     if (isCallerEnabled) stopDartCaller();
     const restored = undoLastDart(state);
     onLiveSessionChange({
@@ -282,6 +288,7 @@ export function MatchScoreboard({
   useEffect(() => {
     if (
       state?.status !== 'FINISHED' ||
+      !isAdmin ||
       !session?.pendingLegId ||
       saving ||
       saveFailed
@@ -295,6 +302,7 @@ export function MatchScoreboard({
     return () => window.clearTimeout(timer);
   }, [
     state,
+    isAdmin,
     session?.pendingLegId,
     saving,
     saveFailed,
@@ -389,7 +397,7 @@ export function MatchScoreboard({
             >
               <p className="font-semibold text-slate-300">Wczytywanie danych meczu…</p>
             </section>
-          ) : showBullThrow ? (
+          ) : showBullThrow && isAdmin ? (
             <section className="my-auto mx-auto w-full max-w-2xl rounded-2xl border border-emerald-800 bg-slate-900 p-5 text-center shadow-xl sm:rounded-3xl sm:p-8">
               <p className="text-sm font-bold uppercase tracking-widest text-emerald-400">
                 {formatName(match.stage)}
@@ -442,14 +450,20 @@ export function MatchScoreboard({
               <p className="mt-4 text-lg font-semibold tabular-nums text-slate-300">
                 Legi {match.player1_legs || 0}–{match.player2_legs || 0} · do {targetLegs}
               </p>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={beginLeg}
-                className="mt-7 rounded-xl bg-emerald-600 px-7 py-3 font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
-              >
-                {saving ? 'Ładowanie…' : `Rozpocznij leg ${(match.player1_legs || 0) + (match.player2_legs || 0) + 1}`}
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={beginLeg}
+                  className="mt-7 rounded-xl bg-emerald-600 px-7 py-3 font-bold text-white hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  {saving ? 'Ładowanie…' : `Rozpocznij leg ${(match.player1_legs || 0) + (match.player2_legs || 0) + 1}`}
+                </button>
+              ) : (
+                <p className="mt-5 text-sm text-slate-400">
+                  Mecz nie został jeszcze rozpoczęty. Konto podglądu nie może uruchamiać meczów.
+                </p>
+              )}
             </section>
           ) : (
             <>
@@ -485,7 +499,7 @@ export function MatchScoreboard({
                   <p className="truncate text-[10px] font-semibold text-emerald-300 sm:text-sm">
                     Rzuca: {playerName(state.players[state.currentPlayerIndex]?.id, playerById)}
                   </p>
-                  {completedLegs === 0 && state.dartLog.length === 0 && (
+                  {isAdmin && completedLegs === 0 && state.dartLog.length === 0 && (
                     <button
                       type="button"
                       disabled={saving}
@@ -497,13 +511,20 @@ export function MatchScoreboard({
                   )}
                 </div>
               </div>
-              <DartKeypad
-                onDart={handleDart}
-                onUndo={undoDart}
-                disabled={saving || state.status === 'FINISHED'}
-                undoDisabled={saving || state.throws.length === 0}
-              />
-              {state.status === 'FINISHED' && session?.pendingLegId && saveFailed && (
+              {isAdmin && (
+                <DartKeypad
+                  onDart={handleDart}
+                  onUndo={undoDart}
+                  disabled={saving || state.status === 'FINISHED'}
+                  undoDisabled={saving || state.throws.length === 0}
+                />
+              )}
+              {!isAdmin && state.status !== 'FINISHED' && (
+                <p className="flex-none text-center text-xs text-slate-500">
+                  Podgląd na żywo — tylko prowadzący może wprowadzać wyniki.
+                </p>
+              )}
+              {isAdmin && state.status === 'FINISHED' && session?.pendingLegId && saveFailed && (
                 <button
                   type="button"
                   disabled={saving}
@@ -513,7 +534,7 @@ export function MatchScoreboard({
                   Ponów zapis lega
                 </button>
               )}
-              {state.status === 'FINISHED' && session?.pendingLegId && !saveFailed && (
+              {isAdmin && state.status === 'FINISHED' && session?.pendingLegId && !saveFailed && (
                 <p className="flex-none text-center text-[9px] text-slate-500">
                   Leg zostanie zapisany automatycznie za chwilę. Możesz jeszcze cofnąć ostatnią lotkę.
                 </p>

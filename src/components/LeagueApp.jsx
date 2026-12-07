@@ -11,13 +11,14 @@ import {
 } from '../services/matchdayService';
 import { advanceMatch, fetchMatches } from '../services/matchService';
 import { calculatePlacements } from '../utils/bracketGenerator';
+import { formatOperationError } from '../utils/errorMessages';
 
 function isComplete(matchList) {
   return matchList.length > 0 &&
     matchList.every((match) => match.status === 'FINISHED');
 }
 
-async function finalizeMatchday(matchday, matchList) {
+async function finalizeMatchday(matchday, matchList, isAdmin) {
   if (
     matchday.status === 'FINISHED' ||
     !isComplete(matchList)
@@ -33,10 +34,11 @@ async function finalizeMatchday(matchday, matchList) {
     Boolean(playThirdPlace),
     totalPlayers,
   );
+  if (!isAdmin) return { ...matchday, status: 'FINISHED' };
   return saveFinalPlacements(matchday.id, placements);
 }
 
-async function fetchLeagueState() {
+async function fetchLeagueState(isAdmin) {
   const [players, results, activeMatchday] = await Promise.all([
     fetchPlayers(),
     fetchMatchdayResults(),
@@ -47,12 +49,12 @@ async function fetchLeagueState() {
   return {
     players,
     results,
-    matchday: matchday ? await finalizeMatchday(matchday, matches) : null,
+    matchday: matchday ? await finalizeMatchday(matchday, matches, isAdmin) : null,
     matches,
   };
 }
 
-export function LeagueApp() {
+export function LeagueApp({ isAdmin }) {
   const [players, setPlayers] = useState([]);
   const [results, setResults] = useState([]);
   const [matchday, setMatchday] = useState(null);
@@ -65,7 +67,7 @@ export function LeagueApp() {
 
   const loadData = useCallback(async () => {
     try {
-      const state = await fetchLeagueState();
+      const state = await fetchLeagueState(isAdmin);
       setPlayers(state.players);
       setResults(state.results);
       setMatchday(state.matchday);
@@ -75,11 +77,11 @@ export function LeagueApp() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     let active = true;
-    fetchLeagueState()
+    fetchLeagueState(isAdmin)
       .then((state) => {
         if (!active) return;
         setPlayers(state.players);
@@ -96,13 +98,14 @@ export function LeagueApp() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
 
   const refreshMatches = useCallback(async (currentMatchday) => {
     const refreshedMatches = await fetchMatches(currentMatchday);
     const finalMatchday = await finalizeMatchday(
       currentMatchday,
       refreshedMatches,
+      isAdmin,
     );
     setMatchday(finalMatchday);
     setMatches(refreshedMatches);
@@ -110,7 +113,7 @@ export function LeagueApp() {
       setResults(await fetchMatchdayResults());
     }
     return { matches: refreshedMatches, matchday: finalMatchday };
-  }, []);
+  }, [isAdmin]);
 
   function updateMatch(updatedMatch) {
     setMatches((current) =>
@@ -121,6 +124,7 @@ export function LeagueApp() {
   }
 
   async function handleStarted(newMatchday) {
+    if (!isAdmin) return;
     setSaving(true);
     setError('');
     try {
@@ -130,13 +134,14 @@ export function LeagueApp() {
       setLiveSessions({});
       setSelectedMatchId(null);
     } catch (startError) {
-      setError(`Kolejka została utworzona, ale nie udało się wczytać drabinki: ${startError.message}`);
+      setError(formatOperationError(startError, 'Kolejka została utworzona, ale nie udało się wczytać drabinki'));
     } finally {
       setSaving(false);
     }
   }
 
   async function handleLegSaved(updatedMatch) {
+    if (!isAdmin) return;
     if (!matchday) return;
     setSaving(true);
     setError('');
@@ -146,7 +151,7 @@ export function LeagueApp() {
       }
       await refreshMatches(matchday);
     } catch (saveError) {
-      setError(`Nie udało się zaktualizować drabinki: ${saveError.message}`);
+      setError(formatOperationError(saveError, 'Nie udało się zaktualizować drabinki'));
       throw saveError;
     } finally {
       setSaving(false);
@@ -154,13 +159,14 @@ export function LeagueApp() {
   }
 
   async function retryAdvance(match) {
+    if (!isAdmin) return;
     setSaving(true);
     setError('');
     try {
       await advanceMatch(match);
       if (matchday) await refreshMatches(matchday);
     } catch (advanceError) {
-      setError(`Nie udało się ponowić awansu: ${advanceError.message}`);
+      setError(formatOperationError(advanceError, 'Nie udało się ponowić awansu'));
     } finally {
       setSaving(false);
     }
@@ -176,6 +182,7 @@ export function LeagueApp() {
   }
 
   function startNewMatchday() {
+    if (!isAdmin) return;
     setMatchday(null);
     setMatches([]);
     setSelectedMatchId(null);
@@ -208,6 +215,7 @@ export function LeagueApp() {
           onBack={() => setSelectedMatchId(null)}
           onMatchUpdated={updateMatch}
           onLegSaved={handleLegSaved}
+          isAdmin={isAdmin}
         />
       );
     }
@@ -236,12 +244,14 @@ export function LeagueApp() {
           onSelectMatch={setSelectedMatchId}
           onRetryAdvance={retryAdvance}
           onNewMatchday={startNewMatchday}
+          isAdmin={isAdmin}
         />
       ) : (
         <MatchdaySetup
           players={players}
           results={results}
           onStarted={handleStarted}
+          isAdmin={isAdmin}
         />
       )}
     </>

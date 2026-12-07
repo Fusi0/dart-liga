@@ -9,6 +9,7 @@ export function MatchCard({
   onRetryAdvance,
   saving,
   readOnly,
+  isAdmin,
 }) {
   const ready = Boolean(match.player1_id && match.player2_id);
   const finished = match.status === 'FINISHED';
@@ -52,18 +53,22 @@ export function MatchCard({
         </div>
       )}
 
-      {!readOnly && ready && !finished && (
+      {ready && (!isAdmin || (!readOnly && !finished)) && (
         <button
           type="button"
           disabled={saving}
           onClick={() => onSelectMatch(match.id)}
           className="mt-4 w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
         >
-          {inProgress ? 'Kontynuuj mecz' : 'Graj mecz'}
+          {!isAdmin
+            ? 'Podgląd meczu'
+            : inProgress
+              ? 'Kontynuuj mecz'
+              : 'Graj mecz'}
         </button>
       )}
 
-      {!readOnly && finished && (match.next_match_id || match.loser_next_match_id) && (
+      {isAdmin && !readOnly && finished && (match.next_match_id || match.loser_next_match_id) && (
         <button
           type="button"
           disabled={saving}
